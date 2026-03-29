@@ -4,7 +4,7 @@ DIST_DIR=dist
 VERSION ?= dev
 LDFLAGS=-X main.version=$(VERSION)
 
-.PHONY: build test vet clean run build-all
+.PHONY: build test vet lint clean run build-all
 
 build:
 	go build -ldflags "$(LDFLAGS)" -o bin/$(APP_NAME) $(MAIN_PATH)
@@ -17,6 +17,9 @@ test:
 
 vet:
 	go vet ./...
+
+lint:
+	golangci-lint run ./...
 
 clean:
 	rm -rf bin $(DIST_DIR)

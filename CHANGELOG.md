@@ -1,0 +1,41 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] - 2026-03-29
+
+### Added
+
+- OpenAI-compatible proxy for 1min.ai with full request/response translation.
+- `POST /v1/chat/completions` with streaming (SSE) and non-streaming support.
+- `POST /v1/images/generations` for image generation via 1min.ai.
+- `POST /v1/audio/speech` (text-to-speech) and `POST /v1/audio/transcriptions` (speech-to-text).
+- `GET /v1/models` with dynamic model catalog fetched from 1min.ai, cached per configurable TTL.
+- `GET /v1/models/{model}` for individual model retrieval.
+- `POST /v1/completions` and `POST /v1/embeddings` as informative stubs.
+- `GET /healthz` and `GET /readyz` health check endpoints.
+- Strict model validation returning `model_not_found` with actionable error messages.
+- Emulated tool/function calling via prompt injection and response parsing.
+- Vision support (base64 and URL images) with automatic asset upload.
+- File attachment support (`input_file` content parts).
+- Approximate token counting via tiktoken-go (cl100k_base).
+- `ALLOWED_MODELS` environment variable to restrict exposed models.
+- SSRF protection for URL-based image inputs (`internal/safenet`).
+- CORS support with configurable origin.
+- Conversation threading via `X-Conversation-ID` and `X-Create-Conversation` headers.
+- `stream_options.include_usage` support with real token counts.
+- OpenAI-compatible error envelope on all error paths.
+- Graceful streaming error termination (error event + `data: [DONE]`).
+- Graceful shutdown on SIGINT/SIGTERM with 10-second drain.
+- Configurable request logging with log levels (debug, info, warn, error).
+- 69 tests across 9 packages (unit, handler, golden, router integration).
+- End-to-end smoke test script (`test/smoke.sh`).
+- GitHub Actions CI pipeline with golangci-lint, go vet, test, and build.
+- Multi-stage Dockerfile producing a ~3 MB distroless image.
+- Makefile with cross-compilation targets (linux/amd64, linux/arm64, darwin/arm64, windows/amd64).
+- Comprehensive README with feature matrix, usage examples, and comparison with 1min-relay.
+
+[0.1.0]: https://github.com/maerzlc/1min-proxy/releases/tag/v0.1.0
