@@ -1,0 +1,37 @@
+# Secrets -- never send to Docker build context
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+credentials.json
+
+# Build artifacts (we build inside the container)
+bin/
+dist/
+
+# Git and CI
+.git/
+.github/
+
+# Documentation and metadata
+docs/
+README.md
+LICENSE
+SECURITY.md
+
+# Editor and OS files
+.idea/
+.vscode/
+.DS_Store
+*.swp
+
+# Test fixtures
+test/
+**/*_test.go
+
+# Temporary files
+tmp/
+*.log
+coverage.out

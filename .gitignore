@@ -1,0 +1,56 @@
+# Build artifacts
+bin/
+dist/
+*.exe
+*.out
+*.test
+*.prof
+
+# Dependencies (go.sum is committed; vendor is not used)
+vendor/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+credentials.json
+service-account*.json
+*secret*
+*token*
+!internal/tokens/
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+._*
+
+# Editor / IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+\#*\#
+.#*
+
+# Temporary and debug
+tmp/
+*.log
+*.pid
+cpu-profile-*.json
+cpu-profile-*.md
+coverage.out
+coverage.html
+
+# Docker
+docker-compose.override.yml
+
+# Tiktoken cache (downloaded at runtime)
+tiktoken_cache/
