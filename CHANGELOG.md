@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Manual GitHub Actions workflow **Release (manual)** (`.github/workflows/release-manual.yml`) to cross-compile linux amd64/arm64, darwin arm64, and windows amd64 with embedded tag version and upload assets to a GitHub Release.
+
 ## [0.1.2] - 2026-03-30
 
 ### Fixed

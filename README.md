@@ -122,6 +122,10 @@ make build-all
 #   1min-proxy-windows-amd64.exe
 ```
 
+### GitHub release (manual one-shot)
+
+To publish the same four binaries to a **GitHub Release** (with `main.version` set to the tag): push an annotated or lightweight tag, then run **Actions → Release (manual) → Run workflow** and enter that tag (e.g. `v0.1.2`). The job runs `go vet`, `go test`, `make build-all VERSION=<tag>`, then creates or updates the release and uploads the binaries plus `checksums-sha256.txt`. The workflow sets `permissions: contents: write` so `GITHUB_TOKEN` can manage releases—see the comment block at the top of `.github/workflows/release-manual.yml` if uploads fail with 403.
+
 ## Configuration
 
 All configuration is through environment variables. No config files required.
