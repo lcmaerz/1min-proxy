@@ -110,14 +110,14 @@ type ModelsListResponse struct {
 }
 
 type ModelEntry struct {
-	UUID           string              `json:"uuid"`
-	ModelID        string              `json:"modelId"`
-	Name           string              `json:"name"`
-	Group          string              `json:"group"`
-	Provider       string              `json:"provider"`
-	Status         string              `json:"status"`
-	Features       []string            `json:"features"`
+	UUID     string   `json:"uuid"`
+	ModelID  string   `json:"modelId"`
+	Name     string   `json:"name"`
+	Group    string   `json:"group"`
+	Provider string   `json:"provider"`
+	Status   string   `json:"status"`
+	Features []string `json:"features"`
 	// CreditMetadata varies by model/feature (numbers, strings, or nested objects upstream).
-	CreditMetadata json.RawMessage `json:"creditMetadata"`
+	CreditMetadata json.RawMessage     `json:"creditMetadata"`
 	Modality       map[string][]string `json:"modality"`
 }
