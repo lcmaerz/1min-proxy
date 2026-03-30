@@ -117,6 +117,7 @@ type ModelEntry struct {
 	Provider       string              `json:"provider"`
 	Status         string              `json:"status"`
 	Features       []string            `json:"features"`
-	CreditMetadata map[string]float64  `json:"creditMetadata"`
+	// CreditMetadata varies by model/feature (numbers, strings, or nested objects upstream).
+	CreditMetadata json.RawMessage `json:"creditMetadata"`
 	Modality       map[string][]string `json:"modality"`
 }
