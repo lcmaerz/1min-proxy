@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Manual GitHub Actions workflow **Release (manual)** (`.github/workflows/release-manual.yml`) to cross-compile linux amd64/arm64, darwin arm64, and windows amd64 with embedded tag version and upload assets to a GitHub Release.
 
+### Fixed
+
+- CORS: include `User-Agent` in `Access-Control-Allow-Headers` so browser preflight succeeds when the client lists that header (many browsers require this for compatibility with cross-origin fetches to the proxy).
+
 ## [0.1.2] - 2026-03-30
 
 ### Fixed

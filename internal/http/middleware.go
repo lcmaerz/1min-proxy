@@ -11,7 +11,7 @@ func CORS(origin string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", origin)
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Conversation-ID, X-Create-Conversation")
+		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Conversation-ID, X-Create-Conversation, User-Agent")
 		w.Header().Set("Access-Control-Expose-Headers", "X-Conversation-ID")
 		w.Header().Set("Access-Control-Max-Age", "86400")
 

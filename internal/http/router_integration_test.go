@@ -138,6 +138,9 @@ func TestRouter_CORSPreflight(t *testing.T) {
 	if !strings.Contains(acah, "Authorization") {
 		t.Errorf("CORS should allow Authorization header, got %q", acah)
 	}
+	if !strings.Contains(acah, "User-Agent") {
+		t.Errorf("CORS should allow User-Agent header for browser preflight, got %q", acah)
+	}
 }
 
 func TestRouter_AuthRejection(t *testing.T) {

@@ -38,11 +38,16 @@ echo "== CORS preflight =="
 CORS=$(curl -sS -i -X OPTIONS "${BASE_URL}/chat/completions" \
   -H "Origin: http://localhost:3000" \
   -H "Access-Control-Request-Method: POST" \
-  -H "Access-Control-Request-Headers: Authorization,Content-Type" 2>&1)
+  -H "Access-Control-Request-Headers: Authorization,Content-Type,User-Agent,X-Conversation-ID" 2>&1)
 if echo "${CORS}" | grep -qi "Access-Control-Allow-Origin"; then
   pass "CORS headers present"
 else
   fail "CORS headers missing"
+fi
+if echo "${CORS}" | grep -qi "User-Agent"; then
+  pass "CORS allows User-Agent (browser compatibility)"
+else
+  fail "CORS Allow-Headers missing User-Agent"
 fi
 
 echo "== Auth failure =="

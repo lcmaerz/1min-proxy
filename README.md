@@ -60,7 +60,7 @@ Written in Go with zero runtime dependencies beyond the standard library and [ti
 | **Strict model validation** | Unknown models return `404` with `model_not_found` code and actionable error message |
 | **SSRF protection** | URL-based image inputs validated against private/internal IP ranges |
 | **Conversation threading** | `X-Conversation-ID` and `X-Create-Conversation` headers for stateful chat |
-| **CORS** | Configurable origin, exposes `Authorization`, `X-Conversation-ID` headers |
+| **CORS** | Configurable origin; see [Configuration](#configuration) for allowed and exposed headers |
 | **Structured error responses** | All errors follow OpenAI's `{ "error": { "message", "type", "code", "param" } }` format |
 | **Graceful streaming errors** | Error paths always terminate with an error event + `data: [DONE]` |
 | **Request logging** | Configurable log levels: `debug`, `info`, `warn`, `error` |
@@ -138,6 +138,8 @@ All configuration is through environment variables. No config files required.
 | `MAX_UPLOAD_BYTES` | `52428800` | Maximum upload size (default 50 MB) |
 | `CORS_ORIGIN` | `*` | CORS `Access-Control-Allow-Origin` value |
 | `LOG_LEVEL` | `info` | Log verbosity: `debug`, `info`, `warn`, `error` |
+
+**CORS headers (browser clients):** preflight (`OPTIONS`) responses include `Access-Control-Allow-Methods: GET, POST, OPTIONS` and `Access-Control-Max-Age: 86400`. Allowed request headers (`Access-Control-Allow-Headers`) are exactly: `Authorization`, `Content-Type`, `X-Conversation-ID`, `X-Create-Conversation`, `User-Agent` — `User-Agent` is included so browsers that advertise it on cross-origin requests do not fail preflight. Exposed response headers (`Access-Control-Expose-Headers`): `X-Conversation-ID` only.
 | `DEFAULT_CHAT_MODEL` | `gpt-4o-mini` | Model used when `model` field is omitted from chat requests |
 | `DEFAULT_IMAGE_MODEL` | `black-forest-labs/flux-schnell` | Model used when `model` field is omitted from image requests |
 | `MODEL_CACHE_TTL` | `5m` | Duration to cache the dynamic model catalog |
