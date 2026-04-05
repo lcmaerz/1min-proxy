@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.1.3] - 2026-03-30
 
 ### Added
 
@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - CORS: include `User-Agent` in `Access-Control-Allow-Headers` so browser preflight succeeds when the client lists that header (many browsers require this for compatibility with cross-origin fetches to the proxy).
+
+[0.1.3]: https://github.com/maerzlc/1min-proxy/releases/tag/v0.1.3
 
 ## [0.1.2] - 2026-03-30
 
