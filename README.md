@@ -50,6 +50,73 @@ Written in Go with zero runtime dependencies beyond the standard library and [ti
 
 "Accepted" fields are parsed without error so clients that send them don't break. They are not forwarded to the upstream API.
 
+### Image Generation Field Support
+
+| Field | Status | Notes |
+|---|---|---|
+| `model` | **Forwarded** | Validated; rejects `dall-e-*` (re-routed to default). Accepts `flux*`, `*midjourney*`, `stable-diffusion*`, `leonardo*`, `black-forest-labs/*` |
+| `prompt` | **Forwarded** | Required |
+| `n` | **Forwarded** | Number of images; values `<= 0` are normalized to 1 |
+| `size` | **Forwarded** | `WxH` string (e.g. `1024x1024`); defaults to `1024x1024` |
+| `response_format` | Accepted | Silently ignored; the proxy always returns `url` |
+| `quality` | Accepted | Silently ignored |
+| `style` | Accepted | Silently ignored |
+| `user` | Accepted | Silently ignored |
+
+Upstream image responses are always asset paths; the proxy resolves them to URLs of the form `https://api.1min.ai/<path>` (or returns the upstream `temporaryUrl` if present). To honor `response_format: b64_json` would require a separate fetch+base64 step that the proxy does not currently perform.
+
+### Text-to-Speech Field Support (`/v1/audio/speech`)
+
+| Field | Status | Notes |
+|---|---|---|
+| `model` | **Forwarded** | Validated; only `tts-1` and `tts-1-hd` are accepted |
+| `input` | **Forwarded** | Required (max 4096 chars per upstream) |
+| `voice` | **Forwarded** | Defaults to `alloy` if omitted |
+| `response_format` | **Forwarded** | Defaults to `mp3`; see [Supported Audio Formats](#supported-audio-formats) |
+| `speed` | **Forwarded** | 0.25 to 4.0; default 1.0 |
+| `instructions` | Accepted | Silently ignored (not supported by upstream TTS model) |
+| `seed` | Accepted | Silently ignored |
+
+The response body is the raw audio bytes; the `Content-Type` header is set according to `response_format`.
+
+### Speech-to-Text Field Support (`/v1/audio/transcriptions`)
+
+| Field | Status | Notes |
+|---|---|---|
+| `model` | **Forwarded** | Validated; only `whisper-*` models are accepted; defaults to `whisper-1` |
+| `file` | **Forwarded** | Required; multipart upload. See [Supported Audio Formats](#supported-audio-formats) for accepted MIME types |
+| `response_format` | **Forwarded** | Defaults to `text`; one of `text`, `json`, `srt`, `vtt`, `verbose_json` (1min.ai) |
+| `language` | **Forwarded** | Optional ISO-639-1 code (e.g. `en`, `fr`, `de`); auto-detected if omitted |
+| `prompt` | **Forwarded** | Optional text prompt to guide transcription style |
+| `temperature` | **Forwarded** | Optional 0–1 sampling temperature |
+| `timestamp_granularities` | Accepted | Silently ignored; upstream has no segment-vs-word granularity control |
+
+The proxy uploads the audio to 1min.ai's asset endpoint, then issues the STT request with the returned asset path. Maximum body size is `MAX_UPLOAD_BYTES` (default 50 MB).
+
+### Supported Audio Formats
+
+**STT input** (the `file` part's `Content-Type` must match one of these):
+
+| Extension | `Content-Type` |
+|---|---|
+| `.mp3` | `audio/mpeg` |
+| `.wav` | `audio/wav`, `audio/x-wav`, `audio/wave` |
+| `.m4a` / `.mp4` | `audio/mp4` |
+| `.webm` | `audio/webm` |
+
+Unknown MIME types are rejected with 400. Browsers sending `application/octet-stream` (e.g. when the multipart part has no explicit type) will be rejected; configure the client to send a proper audio MIME type.
+
+**TTS output** (the `Content-Type` of the response body):
+
+| `response_format` | Response `Content-Type` |
+|---|---|
+| `mp3` (default) | `audio/mpeg` |
+| `wav` | `audio/wav` |
+| `aac` | `audio/aac` |
+| `flac` | `audio/flac` |
+| `opus` | `audio/opus` |
+| `pcm` | `audio/L16` |
+
 ### Additional Capabilities
 
 | Capability | Details |
@@ -60,10 +127,12 @@ Written in Go with zero runtime dependencies beyond the standard library and [ti
 | **Strict model validation** | Unknown models return `404` with `model_not_found` code and actionable error message |
 | **SSRF protection** | URL-based image inputs validated against private/internal IP ranges |
 | **Conversation threading** | `X-Conversation-ID` and `X-Create-Conversation` headers for stateful chat |
-| **CORS** | Configurable origin; see [Configuration](#configuration) for allowed and exposed headers |
+| **CORS** | Configurable origin; see [CORS](#cors) for allowed and exposed headers |
 | **Structured error responses** | All errors follow OpenAI's `{ "error": { "message", "type", "code", "param" } }` format |
 | **Graceful streaming errors** | Error paths always terminate with an error event + `data: [DONE]` |
 | **Request logging** | Configurable log levels: `debug`, `info`, `warn`, `error` |
+| **Health probes** | `/healthz` (always 200) and `/readyz` (TCP-dials upstream with 2s timeout) |
+| **Graceful shutdown** | SIGINT/SIGTERM with 10s drain |
 
 ## Quick Start
 
@@ -134,17 +203,21 @@ All configuration is through environment variables. No config files required.
 |---|---|---|
 | `LISTEN_ADDR` | `:8080` | Address and port to listen on |
 | `UPSTREAM_BASE_URL` | `https://api.1min.ai` | 1min.ai API base URL |
-| `REQUEST_TIMEOUT` | `120s` | Timeout for upstream requests |
-| `MAX_UPLOAD_BYTES` | `52428800` | Maximum upload size (default 50 MB) |
+| `REQUEST_TIMEOUT` | `120s` | Timeout for upstream requests (Go duration: `30s`, `2m`, `1h30m`, …) |
+| `MAX_UPLOAD_BYTES` | `52428800` | Maximum upload size in bytes (default 50 MB). Used for chat image bodies, TTS, and STT multipart |
 | `CORS_ORIGIN` | `*` | CORS `Access-Control-Allow-Origin` value |
 | `LOG_LEVEL` | `info` | Log verbosity: `debug`, `info`, `warn`, `error` |
-
-**CORS headers (browser clients):** preflight (`OPTIONS`) responses include `Access-Control-Allow-Methods: GET, POST, OPTIONS` and `Access-Control-Max-Age: 86400`. Allowed request headers (`Access-Control-Allow-Headers`) are exactly: `Authorization`, `Content-Type`, `X-Conversation-ID`, `X-Create-Conversation`, `User-Agent` — `User-Agent` is included so browsers that advertise it on cross-origin requests do not fail preflight. Exposed response headers (`Access-Control-Expose-Headers`): `X-Conversation-ID` only.
 | `DEFAULT_CHAT_MODEL` | `gpt-4o-mini` | Model used when `model` field is omitted from chat requests |
 | `DEFAULT_IMAGE_MODEL` | `black-forest-labs/flux-schnell` | Model used when `model` field is omitted from image requests |
 | `MODEL_CACHE_TTL` | `5m` | Duration to cache the dynamic model catalog |
 | `ALLOWED_MODELS` | *(empty)* | Comma-separated model IDs to expose; all others are hidden |
 | `TIKTOKEN_CACHE_DIR` | *(OS temp)* | Directory for cached tokenizer data files |
+
+Invalid `REQUEST_TIMEOUT` or `MODEL_CACHE_TTL` values cause the proxy to exit at startup. `MAX_UPLOAD_BYTES` must be a positive integer.
+
+### CORS
+
+Preflight (`OPTIONS`) responses include `Access-Control-Allow-Methods: GET, POST, OPTIONS` and `Access-Control-Max-Age: 86400`. Allowed request headers (`Access-Control-Allow-Headers`) are exactly: `Authorization`, `Content-Type`, `X-Conversation-ID`, `X-Create-Conversation`, `User-Agent` — `User-Agent` is included so browsers that advertise it on cross-origin requests do not fail preflight. Exposed response headers (`Access-Control-Expose-Headers`): `X-Conversation-ID` only.
 
 ## Usage Examples
 
@@ -170,10 +243,43 @@ curl http://localhost:8080/v1/chat/completions \
     "messages": [{"role": "user", "content": "Write a haiku about proxies"}]
   }'
 
-# List models
-curl http://localhost:8080/v1/models
+# Vision: image URL
+curl http://localhost:8080/v1/chat/completions \
+  -H "Authorization: Bearer YOUR_1MIN_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "gpt-4o-mini",
+    "messages": [{
+      "role": "user",
+      "content": [
+        {"type": "text", "text": "What is in this image?"},
+        {"type": "image_url", "image_url": {"url": "https://example.com/cat.jpg"}}
+      ]
+    }]
+  }'
 
-# Generate image
+# Tool calling (emulated)
+curl http://localhost:8080/v1/chat/completions \
+  -H "Authorization: Bearer YOUR_1MIN_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "gpt-4o-mini",
+    "messages": [{"role": "user", "content": "What is the weather in Paris?"}],
+    "tools": [{
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "description": "Get the current weather for a city",
+        "parameters": {
+          "type": "object",
+          "properties": {"city": {"type": "string"}},
+          "required": ["city"]
+        }
+      }
+    }]
+  }'
+
+# Image generation
 curl http://localhost:8080/v1/images/generations \
   -H "Authorization: Bearer YOUR_1MIN_API_KEY" \
   -H "Content-Type: application/json" \
@@ -181,6 +287,31 @@ curl http://localhost:8080/v1/images/generations \
     "model": "black-forest-labs/flux-schnell",
     "prompt": "A cat wearing a space helmet"
   }'
+
+# Text-to-speech
+curl http://localhost:8080/v1/audio/speech \
+  -H "Authorization: Bearer YOUR_1MIN_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "tts-1",
+    "input": "Hello, world!",
+    "voice": "alloy",
+    "response_format": "mp3"
+  }' \
+  --output speech.mp3
+
+# Speech-to-text (with language and prompt hints)
+curl http://localhost:8080/v1/audio/transcriptions \
+  -H "Authorization: Bearer YOUR_1MIN_API_KEY" \
+  -F file=@recording.mp3 \
+  -F model=whisper-1 \
+  -F language=en \
+  -F prompt="Technical discussion about distributed systems." \
+  -F temperature=0 \
+  -F response_format=verbose_json
+
+# List models
+curl http://localhost:8080/v1/models
 ```
 
 ### Python (OpenAI SDK)
@@ -198,12 +329,34 @@ response = client.chat.completions.create(
     messages=[{"role": "user", "content": "Hello!"}],
 )
 print(response.choices[0].message.content)
+
+# Streaming
+stream = client.chat.completions.create(
+    model="claude-3-sonnet",
+    stream=True,
+    messages=[{"role": "user", "content": "Write a haiku about proxies"}],
+)
+for chunk in stream:
+    if chunk.choices[0].delta.content:
+        print(chunk.choices[0].delta.content, end="")
+print()
+
+# Speech-to-text with language hint
+with open("recording.mp3", "rb") as f:
+    transcript = client.audio.transcriptions.create(
+        model="whisper-1",
+        file=f,
+        language="en",
+        prompt="Technical discussion about distributed systems.",
+    )
+print(transcript.text)
 ```
 
 ### JavaScript/TypeScript (OpenAI SDK)
 
 ```typescript
 import OpenAI from "openai";
+import fs from "fs";
 
 const client = new OpenAI({
   baseURL: "http://localhost:8080/v1",
@@ -215,6 +368,14 @@ const response = await client.chat.completions.create({
   messages: [{ role: "user", content: "Hello!" }],
 });
 console.log(response.choices[0].message.content);
+
+// Speech-to-text
+const transcription = await client.audio.transcriptions.create({
+  file: fs.createReadStream("recording.mp3"),
+  model: "whisper-1",
+  language: "en",
+});
+console.log(transcription.text);
 ```
 
 ## How It Works
@@ -227,14 +388,15 @@ console.log(response.choices[0].message.content);
 └──────────────┘                     └─────────────┘                     └─────────────┘
 ```
 
-**Request path:**
+**Request path (chat):**
+
 1. Client sends a standard OpenAI API request
-2. Proxy validates auth, model, and request body
+2. Proxy validates auth (`Authorization: Bearer …`), model, and request body
 3. Messages are flattened into 1min.ai's prompt format (with role labels)
 4. Image/file attachments are uploaded to 1min.ai's asset API
 5. Request is forwarded to `/api/chat-with-ai` with `type: UNIFY_CHAT_WITH_AI`
 6. Response (SSE or JSON) is translated back to OpenAI format
-7. Token counts are computed and included in the `usage` field
+7. Token counts are computed (cl100k_base) and included in the `usage` field
 
 **Streaming translation:**
 
@@ -246,6 +408,25 @@ console.log(response.choices[0].message.content);
 | `event: error` | Error envelope + `data: [DONE]` |
 | `event: done` | `finish_reason: "stop"` + `data: [DONE]` |
 
+When `tools` is set in the request, the proxy buffers all upstream chunks and emits a single tool-call chunk at the end (after attempting JSON extraction from the full text). 1min.ai does not stream tool calls incrementally.
+
+### Error response format
+
+All errors use the OpenAI error envelope shape so OpenAI client SDKs can parse them unchanged:
+
+```json
+{
+  "error": {
+    "message": "The model `gpt-99` does not exist or you do not have access to it. Use GET /v1/models to list available models.",
+    "type": "invalid_request_error",
+    "param": "model",
+    "code": "model_not_found"
+  }
+}
+```
+
+Common `code` values: `model_not_found` (404), `endpoint_not_found` (404, for the `/v1/completions` and `/v1/embeddings` stubs), `authentication_error` (401, for missing/invalid Bearer), `invalid_request_error` (400, default), `rate_limit_error` (429, mapped from upstream 429), `api_error` (5xx, mapped from upstream 5xx). Streaming errors always terminate with an error event followed by `data: [DONE]`.
+
 ## Comparison with 1min-relay
 
 [1min-relay](https://github.com/kokofixcomputers/1min-relay) is a Python/Flask-based relay for the same purpose. Here is a detailed comparison:
@@ -256,7 +437,7 @@ console.log(response.choices[0].message.content);
 | **Binary size** | ~3 MB static binary | Requires Python runtime + pip deps |
 | **Endpoints** | 10 routes (chat, images, audio/speech, audio/transcriptions, models, models/{id}, completions stub, embeddings stub, healthz, readyz) | 3 routes (chat, images, models) |
 | **Audio TTS** | Yes | No |
-| **Audio STT** | Yes | No |
+| **Audio STT** | Yes (with `language`/`prompt`/`temperature` forward) | No |
 | **Model list** | Dynamic from `GET /models?feature=...` with TTL cache | Hardcoded ~34 models |
 | **Model retrieve** | `GET /v1/models/{id}` | No |
 | **Model validation** | Strict -- rejects unknown models with `model_not_found` | Passes any string to upstream |
@@ -278,7 +459,7 @@ console.log(response.choices[0].message.content);
 | **Auth** | `Bearer` to `API-KEY` translation | `Bearer` to `API-KEY` translation |
 | **Configuration** | 11 env vars, all with sensible defaults | 2 env vars |
 | **Health checks** | `/healthz`, `/readyz` | No |
-| **Test suite** | 69 tests across 9 packages (unit, golden, integration, router) | No tests |
+| **Test suite** | 170+ tests across 13 packages (unit, handler, golden, router integration) | No tests |
 | **CI** | GitHub Actions (vet + test + build) | No |
 | **Container** | Multi-stage Dockerfile, distroless base | Dockerfile with Python base |
 | **Cross-compilation** | `make build-all` (linux/amd64, linux/arm64, darwin/arm64, windows/amd64) | N/A |
@@ -291,11 +472,16 @@ console.log(response.choices[0].message.content);
 
 ## Model Behavior
 
-- `GET /v1/models` returns all models available from 1min.ai, fetched dynamically and cached per `MODEL_CACHE_TTL`.
+- `GET /v1/models` returns all models available from 1min.ai, fetched dynamically and cached per `MODEL_CACHETTL`.
 - If `model` is omitted from a request, the configured default is used.
 - If an explicit `model` is provided but not recognized, the proxy returns a `404` with `code: "model_not_found"`, the requested model name, and a hint to use `GET /v1/models`.
 - The proxy never silently falls back to a default when an explicit model is given.
 - When `ALLOWED_MODELS` is set, only listed models appear in the catalog and are accepted by requests.
+- Static model allowlists per endpoint (evaluated after the catalog check):
+  - **Chat**: any model matching a known prefix (`gpt-`, `o1-`/`o3-`/`o4-`, `claude-`, `gemini-`, `llama-`, `mistral-`/`codestral-`, `deepseek-`, `qwen`, `command-`, `phi-`, `nova-`, `jamba-`, `dbrx`) or containing `/`. The OpenAI `code-` prefix is stripped.
+  - **Image**: `flux*`, `*midjourney*`, `stable-diffusion*`, `leonardo*`, `black-forest-labs/*`. `dall-e-*` is rejected.
+  - **TTS**: only `tts-1` and `tts-1-hd`.
+  - **STT**: only `whisper-*` (defaults to `whisper-1`).
 
 ## Conversation Threading
 
@@ -318,10 +504,12 @@ curl -X POST http://localhost:8080/v1/chat/completions \
   -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"What did I just say?"}]}'
 ```
 
+`X-Create-Conversation` accepts `1`, `true`, `yes`, or `on` (case-insensitive). The new conversation id is returned in the `X-Conversation-ID` response header.
+
 ## Testing
 
 ```bash
-# Unit and integration tests (69 tests across 9 packages)
+# Unit and integration tests (170+ tests across 13 packages)
 make test
 
 # Static analysis
@@ -333,8 +521,8 @@ bash test/smoke.sh
 ```
 
 The test suite includes:
-- **Unit tests** for token counting, model resolution, SSE parsing, error formatting, SSRF validation
-- **Handler tests** for each endpoint (non-streaming, streaming, vision, file attachments, conversation creation, auth rejection, model rejection)
+- **Unit tests** for token counting, model resolution, SSE parsing, error formatting, SSRF validation, UUID generation, env-driven config loading, asset URL helpers
+- **Handler tests** for each endpoint (non-streaming, streaming, vision, file attachments, conversation creation, auth rejection, model rejection, STT field forwarding, audio format detection)
 - **Golden tests** validating exact OpenAI response shapes (JSON structure, field presence, streaming chunk sequence)
 - **Router integration tests** exercising the full middleware stack (CORS, logging, auth, routing)
 - **Smoke tests** for end-to-end verification against a live proxy
@@ -342,15 +530,15 @@ The test suite includes:
 ## Project Structure
 
 ```
-cmd/proxy/              Entry point
+cmd/proxy/              Entry point (process wiring, signal handling)
 internal/
   assets/               Image/file upload to 1min.ai asset API
   auth/                 Bearer token extraction
-  catalog/              Dynamic model catalog with caching and allowlist
+  catalog/              Dynamic model catalog with TTL caching and allowlist
   config/               Environment variable configuration
-  errors/               OpenAI-compatible error response helpers
+  errors/               OpenAI-compatible error response helpers (package alias: apierrors)
   handlers/             HTTP handler functions for each endpoint
-  http/                 Router, CORS middleware, request logger
+  http/                 Router, CORS middleware, request logger (package alias: proxyhttp)
   onemin/               1min.ai API client (chat, assets, conversations, models)
   openai/               OpenAI request/response type definitions
   safenet/              SSRF protection for URL-based inputs
@@ -362,6 +550,8 @@ test/
   smoke.sh              End-to-end smoke test script
 ```
 
+Each `internal/` package has an architecture note in its `codemap.md` (see `codemap.md` at the repo root for the directory map).
+
 ## Production Deployment
 
 - Run behind a reverse proxy (nginx, Caddy, Envoy, Traefik) for TLS termination
@@ -370,13 +560,18 @@ test/
 - Use `/healthz` and `/readyz` for container orchestration probes
 - Set `LOG_LEVEL=warn` or `LOG_LEVEL=error` for production to reduce log volume
 - Set `TIKTOKEN_CACHE_DIR` to a persistent volume to avoid re-downloading tokenizer data on restarts
+- Set `MAX_UPLOAD_BYTES` to match the largest audio file your clients upload (default 50 MB)
 
 ## Known Limitations
 
-- **Tool calling is emulated** -- tool definitions are injected into the prompt and responses are parsed for JSON tool call structures. This is best-effort and depends on model cooperation.
-- **Token counts are approximate** -- the cl100k_base encoding is used for all models regardless of provider. Counts will be close for OpenAI models and approximate for others.
+- **Tool calling is emulated** -- tool definitions are injected into the prompt and responses are parsed for JSON tool call structures. This is best-effort and depends on model cooperation. When tools are present, the proxy buffers all streaming chunks before emitting the tool call (1min.ai streams text only, not structured tool deltas).
+- **Token counts are approximate** -- the cl100k_base encoding is used for all models regardless of provider. Counts will be close for OpenAI models and approximate for others. Real token counts and `*_tokens_details` (cached/reasoning) are not available because 1min.ai does not return usage metadata.
 - **No native function calling** -- 1min.ai's API does not expose native function/tool calling, so the proxy simulates it.
 - **Single completion only** -- the `n` parameter is accepted but always produces exactly 1 completion.
+- **No system fingerprint** -- OpenAI's `system_fingerprint` field is omitted from responses because 1min.ai does not emit one.
+- **Image `b64_json` response format not supported** -- 1min.ai always returns asset paths; the proxy always returns `url`.
+- **TTS does not support `instructions` or `seed`** -- 1min.ai's OpenAI TTS model only accepts `text`/`voice`/`response_format`/`speed`. The ElevenLabs and Qwen3 TTS models on 1min.ai are not exposed by this proxy.
+- **STT does not support `timestamp_granularities`** -- silently ignored. Use `response_format=verbose_json` to receive per-segment timestamps.
 
 ## License
 

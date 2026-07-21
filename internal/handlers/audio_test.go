@@ -2,10 +2,12 @@ package handlers
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/textproto"
 	"strings"
 	"testing"
 	"time"
@@ -165,5 +167,129 @@ func TestAudioTranscription_RejectUnsupported(t *testing.T) {
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 got %d", rec.Code)
+	}
+}
+
+func TestAudioTranscriptions_ForwardsOptionalFields(t *testing.T) {
+	var captured onemin.FeatureRequest
+
+	features := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/features" {
+			t.Errorf("unexpected features path: %s", r.URL.Path)
+		}
+		if err := json.NewDecoder(r.Body).Decode(&captured); err != nil {
+			t.Errorf("decode features body: %v", err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"aiRecord":{"uuid":"u1","model":"whisper-1","type":"SPEECH_TO_TEXT","status":"SUCCESS","aiRecordDetail":{"resultObject":"hello world"}}}`))
+	}))
+	defer features.Close()
+
+	assetUp := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/assets" {
+			t.Errorf("unexpected asset path: %s", r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"fileContent":{"path":"/uploads/audio.wav","type":"audio/wav","status":"SUCCESS"}}`))
+	}))
+	defer assetUp.Close()
+
+	cfg := config.Config{
+		MaxUploadBytes: 50 * 1024 * 1024,
+		RequestTimeout: 10 * time.Second,
+	}
+	assetClient := onemin.NewClient(assetUp.URL, assetUp.Client())
+	h := AudioTranscriptionsHandler(Dependencies{
+		Config: cfg,
+		OneMin: onemin.NewClient(features.URL, features.Client()),
+		AssetUpload: &assets.Uploader{
+			Client:         assetClient,
+			FetchHTTP:      &http.Client{Timeout: 5 * time.Second},
+			MaxUploadBytes: cfg.MaxUploadBytes,
+		},
+	})
+
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	header := make(textproto.MIMEHeader)
+	header.Set("Content-Disposition", `form-data; name="file"; filename="audio.wav"`)
+	header.Set("Content-Type", "audio/wav")
+	part, _ := writer.CreatePart(header)
+	_, _ = part.Write([]byte("RIFF\x00\x00\x00\x00WAVE"))
+	_ = writer.WriteField("model", "whisper-1")
+	_ = writer.WriteField("response_format", "text")
+	_ = writer.WriteField("language", "en")
+	_ = writer.WriteField("prompt", "Transcribe technical terms carefully.")
+	_ = writer.WriteField("temperature", "0.2")
+	_ = writer.Close()
+
+	req := httptest.NewRequest(http.MethodPost, "/v1/audio/transcriptions", &body)
+	req.Header.Set("Authorization", "Bearer test-key")
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 got %d body=%s", rec.Code, rec.Body.String())
+	}
+
+	if captured.Type != "SPEECH_TO_TEXT" {
+		t.Fatalf("expected type=SPEECH_TO_TEXT got %q", captured.Type)
+	}
+	if captured.PromptObject.AudioURL != "/uploads/audio.wav" {
+		t.Fatalf("expected audioURL=/uploads/audio.wav got %q", captured.PromptObject.AudioURL)
+	}
+	if captured.PromptObject.ResponseFmt != "text" {
+		t.Fatalf("expected response_format=text got %q", captured.PromptObject.ResponseFmt)
+	}
+	if captured.PromptObject.Language != "en" {
+		t.Fatalf("expected language=en got %q", captured.PromptObject.Language)
+	}
+	if captured.PromptObject.Prompt != "Transcribe technical terms carefully." {
+		t.Fatalf("expected prompt got %q", captured.PromptObject.Prompt)
+	}
+	if captured.PromptObject.Temperature == nil {
+		t.Fatalf("expected temperature pointer, got nil")
+	}
+	if *captured.PromptObject.Temperature != 0.2 {
+		t.Fatalf("expected temperature=0.2 got %v", *captured.PromptObject.Temperature)
+	}
+}
+
+func TestAudioTranscriptions_InvalidTemperature(t *testing.T) {
+	assetUp := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"fileContent":{"path":"/uploads/audio.wav","type":"audio/wav","status":"SUCCESS"}}`))
+	}))
+	defer assetUp.Close()
+
+	cfg := config.Config{MaxUploadBytes: 50 * 1024 * 1024}
+	h := AudioTranscriptionsHandler(Dependencies{
+		Config: cfg,
+		AssetUpload: &assets.Uploader{
+			Client:         onemin.NewClient(assetUp.URL, assetUp.Client()),
+			MaxUploadBytes: cfg.MaxUploadBytes,
+		},
+	})
+
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	header := make(textproto.MIMEHeader)
+	header.Set("Content-Disposition", `form-data; name="file"; filename="audio.wav"`)
+	header.Set("Content-Type", "audio/wav")
+	part, _ := writer.CreatePart(header)
+	_, _ = part.Write([]byte("RIFF\x00\x00\x00\x00WAVE"))
+	_ = writer.WriteField("model", "whisper-1")
+	_ = writer.WriteField("temperature", "not-a-number")
+	_ = writer.Close()
+
+	req := httptest.NewRequest(http.MethodPost, "/v1/audio/transcriptions", &body)
+	req.Header.Set("Authorization", "Bearer test-key")
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 got %d body=%s", rec.Code, rec.Body.String())
 	}
 }

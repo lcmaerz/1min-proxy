@@ -7,6 +7,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/maerzlc/1min-proxy/internal/auth"
@@ -156,6 +157,17 @@ func AudioTranscriptionsHandler(deps Dependencies) http.HandlerFunc {
 		if responseFormat == "" {
 			responseFormat = "text"
 		}
+		language := strings.TrimSpace(r.FormValue("language"))
+		prompt := r.FormValue("prompt")
+		var temperature *float64
+		if raw := strings.TrimSpace(r.FormValue("temperature")); raw != "" {
+			parsed, err := strconv.ParseFloat(raw, 64)
+			if err != nil {
+				apierrors.WriteBadRequest(w, "temperature must be a number")
+				return
+			}
+			temperature = &parsed
+		}
 
 		featureReq := onemin.FeatureRequest{
 			Type:  "SPEECH_TO_TEXT",
@@ -163,6 +175,9 @@ func AudioTranscriptionsHandler(deps Dependencies) http.HandlerFunc {
 			PromptObject: onemin.PromptObject{
 				AudioURL:    uploadedPath,
 				ResponseFmt: responseFormat,
+				Language:    language,
+				Prompt:      prompt,
+				Temperature: temperature,
 			},
 		}
 		resp, status, raw, err := deps.OneMin.Features(r.Context(), apiKey, featureReq, false)

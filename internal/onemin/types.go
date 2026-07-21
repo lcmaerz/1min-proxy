@@ -61,6 +61,7 @@ type PromptObject struct {
 	ResponseFmt  string   `json:"response_format,omitempty"`
 	Speed        *float64 `json:"speed,omitempty"`
 	AudioURL     string   `json:"audioUrl,omitempty"`
+	Language     string   `json:"language,omitempty"`
 	Temperature  *float64 `json:"temperature,omitempty"`
 	TopP         *float64 `json:"top_p,omitempty"`
 	MaxTokens    *int     `json:"maxTokens,omitempty"`
