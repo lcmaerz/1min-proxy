@@ -21,7 +21,7 @@ import (
 func TestFileExtensionFromContentType(t *testing.T) {
 	tests := []struct {
 		contentType string
-		wantAnyOf  []string
+		wantAnyOf   []string
 	}{
 		{"image/png", []string{".png"}},
 		{"image/jpeg", nil}, // validated inline below
@@ -101,7 +101,7 @@ func TestUploadBytes_Success(t *testing.T) {
 		if got := r.Header.Get("API-KEY"); got != "test-key" {
 			t.Fatalf("unexpected API-KEY: %s", got)
 		}
-		io.Copy(io.Discard, r.Body)
+		_, _ = io.Copy(io.Discard, r.Body)
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(w, `{"fileContent":{"path":"/uploads/abc.png"}}`)
 	}))
@@ -126,7 +126,7 @@ func TestUploadBytes_Success(t *testing.T) {
 
 func TestUploadBytes_UpstreamError(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		io.Copy(io.Discard, r.Body)
+		_, _ = io.Copy(io.Discard, r.Body)
 		w.WriteHeader(http.StatusInternalServerError)
 		fmt.Fprint(w, `internal error`)
 	}))
@@ -154,7 +154,7 @@ func TestUploadBytes_UpstreamError(t *testing.T) {
 
 func TestUploadBytes_InvalidJSON(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		io.Copy(io.Discard, r.Body)
+		_, _ = io.Copy(io.Discard, r.Body)
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(w, `not json`)
 	}))
@@ -200,7 +200,7 @@ func TestResolveImages_DataURL_Success(t *testing.T) {
 		if got := r.Header.Get("API-KEY"); got != "test-key" {
 			t.Fatalf("unexpected API-KEY: %s", got)
 		}
-		io.Copy(io.Discard, r.Body)
+		_, _ = io.Copy(io.Discard, r.Body)
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(w, `{"fileContent":{"path":"/uploads/inline.png"}}`)
 	}))
@@ -228,7 +228,7 @@ func TestResolveImages_DataURL_Success(t *testing.T) {
 
 func TestResolveImages_DataURL_ExceedsMax(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		io.Copy(io.Discard, r.Body)
+		_, _ = io.Copy(io.Discard, r.Body)
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(w, `{"fileContent":{"path":"/uploads/x.png"}}`)
 	}))
@@ -253,7 +253,7 @@ func TestResolveImages_DataURL_ExceedsMax(t *testing.T) {
 
 func TestResolveImages_EmptyUpstreamPath(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		io.Copy(io.Discard, r.Body)
+		_, _ = io.Copy(io.Discard, r.Body)
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(w, `{"fileContent":{"path":""}}`)
 	}))
@@ -299,7 +299,7 @@ func TestResolveImages_SkipsEmptyInput(t *testing.T) {
 	called := false
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		called = true
-		io.Copy(io.Discard, r.Body)
+		_, _ = io.Copy(io.Discard, r.Body)
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(w, `{"fileContent":{"path":"/uploads/x.png"}}`)
 	}))
@@ -326,7 +326,7 @@ func TestResolveImages_MultipleMixedInputs(t *testing.T) {
 	var callCount int
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		callCount++
-		io.Copy(io.Discard, r.Body)
+		_, _ = io.Copy(io.Discard, r.Body)
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprintf(w, `{"fileContent":{"path":"/uploads/img_%d.png"}}`, callCount)
 	}))
@@ -361,7 +361,7 @@ func TestResolveImages_MultipleMixedInputs(t *testing.T) {
 
 func TestResolveImages_DataURL_WithUpstreamFailure(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		io.Copy(io.Discard, r.Body)
+		_, _ = io.Copy(io.Discard, r.Body)
 		w.WriteHeader(http.StatusBadGateway)
 		fmt.Fprint(w, `upstream unavailable`)
 	}))
@@ -417,7 +417,7 @@ func TestFileNameFromURL_NoPath(t *testing.T) {
 
 func TestResolveImages_DataURL_WithJSONErrorInResponse(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		io.Copy(io.Discard, r.Body)
+		_, _ = io.Copy(io.Discard, r.Body)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
 		fmt.Fprint(w, `{invalid json`)
@@ -468,7 +468,7 @@ func TestAssetUploadResponseJSON(t *testing.T) {
 // returns 200 without a body produces an error (empty body).
 func TestUploadBytes_ServerClosesWithoutBody(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		io.Copy(io.Discard, r.Body)
+		_, _ = io.Copy(io.Discard, r.Body)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
 		// No body written.
@@ -507,7 +507,7 @@ func TestResolveImages_DataURL_FirstFailsSecondSkipped(t *testing.T) {
 	// When one input fails (exceeds max size), subsequent inputs are
 	// not processed — error is returned immediately.
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		io.Copy(io.Discard, r.Body)
+		_, _ = io.Copy(io.Discard, r.Body)
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(w, `{"fileContent":{"path":"/uploads/x.png"}}`)
 	}))
@@ -568,7 +568,7 @@ func TestUploadBytes_EmptyBytes(t *testing.T) {
 		if r.Method != http.MethodPost {
 			t.Fatalf("unexpected method: %s", r.Method)
 		}
-		io.Copy(io.Discard, r.Body)
+		_, _ = io.Copy(io.Discard, r.Body)
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(w, `{"fileContent":{"path":"/uploads/empty.png"}}`)
 	}))
