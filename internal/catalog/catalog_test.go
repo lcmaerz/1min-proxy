@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/maerzlc/1min-proxy/internal/onemin"
+	"github.com/lcmaerz/1min-proxy/internal/onemin"
 )
 
 func TestModelCatalog_List(t *testing.T) {

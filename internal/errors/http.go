@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/maerzlc/1min-proxy/internal/onemin"
-	"github.com/maerzlc/1min-proxy/internal/openai"
+	"github.com/lcmaerz/1min-proxy/internal/onemin"
+	"github.com/lcmaerz/1min-proxy/internal/openai"
 )
 
 func Write(w http.ResponseWriter, status int, message, kind, code string) {

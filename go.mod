@@ -1,4 +1,4 @@
-module github.com/maerzlc/1min-proxy
+module github.com/lcmaerz/1min-proxy
 
 go 1.22
 

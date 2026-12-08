@@ -9,13 +9,13 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/maerzlc/1min-proxy/internal/assets"
-	"github.com/maerzlc/1min-proxy/internal/catalog"
-	"github.com/maerzlc/1min-proxy/internal/config"
-	"github.com/maerzlc/1min-proxy/internal/handlers"
-	proxyhttp "github.com/maerzlc/1min-proxy/internal/http"
-	"github.com/maerzlc/1min-proxy/internal/onemin"
-	"github.com/maerzlc/1min-proxy/internal/safenet"
+	"github.com/lcmaerz/1min-proxy/internal/assets"
+	"github.com/lcmaerz/1min-proxy/internal/catalog"
+	"github.com/lcmaerz/1min-proxy/internal/config"
+	"github.com/lcmaerz/1min-proxy/internal/handlers"
+	proxyhttp "github.com/lcmaerz/1min-proxy/internal/http"
+	"github.com/lcmaerz/1min-proxy/internal/onemin"
+	"github.com/lcmaerz/1min-proxy/internal/safenet"
 )
 
 var version = "dev"

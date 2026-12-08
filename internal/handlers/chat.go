@@ -10,14 +10,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/maerzlc/1min-proxy/internal/auth"
-	apierrors "github.com/maerzlc/1min-proxy/internal/errors"
-	"github.com/maerzlc/1min-proxy/internal/onemin"
-	"github.com/maerzlc/1min-proxy/internal/openai"
-	"github.com/maerzlc/1min-proxy/internal/stream"
-	"github.com/maerzlc/1min-proxy/internal/tokens"
-	"github.com/maerzlc/1min-proxy/internal/transform"
-	"github.com/maerzlc/1min-proxy/internal/util"
+	"github.com/lcmaerz/1min-proxy/internal/auth"
+	apierrors "github.com/lcmaerz/1min-proxy/internal/errors"
+	"github.com/lcmaerz/1min-proxy/internal/onemin"
+	"github.com/lcmaerz/1min-proxy/internal/openai"
+	"github.com/lcmaerz/1min-proxy/internal/stream"
+	"github.com/lcmaerz/1min-proxy/internal/tokens"
+	"github.com/lcmaerz/1min-proxy/internal/transform"
+	"github.com/lcmaerz/1min-proxy/internal/util"
 )
 
 func ChatCompletionsHandler(deps Dependencies) http.HandlerFunc {

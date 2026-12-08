@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"time"
 
-	apierrors "github.com/maerzlc/1min-proxy/internal/errors"
-	"github.com/maerzlc/1min-proxy/internal/openai"
+	apierrors "github.com/lcmaerz/1min-proxy/internal/errors"
+	"github.com/lcmaerz/1min-proxy/internal/openai"
 )
 
 func ModelsHandler(deps Dependencies) http.HandlerFunc {

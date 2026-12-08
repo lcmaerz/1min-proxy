@@ -3,7 +3,7 @@ package proxyhttp
 import (
 	"net/http"
 
-	"github.com/maerzlc/1min-proxy/internal/handlers"
+	"github.com/lcmaerz/1min-proxy/internal/handlers"
 )
 
 func NewRouter(deps handlers.Dependencies) http.Handler {

@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/maerzlc/1min-proxy/internal/openai"
+	"github.com/lcmaerz/1min-proxy/internal/openai"
 )
 
 func TestFlattenMessages_TextAndImages(t *testing.T) {

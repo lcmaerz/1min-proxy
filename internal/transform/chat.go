@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/maerzlc/1min-proxy/internal/openai"
+	"github.com/lcmaerz/1min-proxy/internal/openai"
 )
 
 type ImageInput struct {

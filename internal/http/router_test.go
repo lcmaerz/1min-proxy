@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/maerzlc/1min-proxy/internal/config"
-	"github.com/maerzlc/1min-proxy/internal/handlers"
+	"github.com/lcmaerz/1min-proxy/internal/config"
+	"github.com/lcmaerz/1min-proxy/internal/handlers"
 )
 
 func TestNewRouter_Healthz(t *testing.T) {

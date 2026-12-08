@@ -145,7 +145,7 @@ Unknown MIME types are rejected with 400. Browsers sending `application/octet-st
 
 ```bash
 # Clone
-git clone https://github.com/maerzlc/1min-proxy.git
+git clone https://github.com/lcmaerz/1min-proxy.git
 cd 1min-proxy
 
 # Build

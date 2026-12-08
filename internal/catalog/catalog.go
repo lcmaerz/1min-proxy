@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/maerzlc/1min-proxy/internal/onemin"
+	"github.com/lcmaerz/1min-proxy/internal/onemin"
 )
 
 var defaultFeatures = []string{

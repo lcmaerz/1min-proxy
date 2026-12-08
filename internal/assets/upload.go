@@ -10,9 +10,9 @@ import (
 	"path"
 	"strings"
 
-	"github.com/maerzlc/1min-proxy/internal/onemin"
-	"github.com/maerzlc/1min-proxy/internal/safenet"
-	"github.com/maerzlc/1min-proxy/internal/transform"
+	"github.com/lcmaerz/1min-proxy/internal/onemin"
+	"github.com/lcmaerz/1min-proxy/internal/safenet"
+	"github.com/lcmaerz/1min-proxy/internal/transform"
 )
 
 type Uploader struct {

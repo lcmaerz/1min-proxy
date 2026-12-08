@@ -10,12 +10,12 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/maerzlc/1min-proxy/internal/auth"
-	apierrors "github.com/maerzlc/1min-proxy/internal/errors"
-	"github.com/maerzlc/1min-proxy/internal/onemin"
-	"github.com/maerzlc/1min-proxy/internal/openai"
-	"github.com/maerzlc/1min-proxy/internal/safenet"
-	"github.com/maerzlc/1min-proxy/internal/transform"
+	"github.com/lcmaerz/1min-proxy/internal/auth"
+	apierrors "github.com/lcmaerz/1min-proxy/internal/errors"
+	"github.com/lcmaerz/1min-proxy/internal/onemin"
+	"github.com/lcmaerz/1min-proxy/internal/openai"
+	"github.com/lcmaerz/1min-proxy/internal/safenet"
+	"github.com/lcmaerz/1min-proxy/internal/transform"
 )
 
 func AudioSpeechHandler(deps Dependencies) http.HandlerFunc {

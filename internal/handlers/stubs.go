@@ -3,7 +3,7 @@ package handlers
 import (
 	"net/http"
 
-	apierrors "github.com/maerzlc/1min-proxy/internal/errors"
+	apierrors "github.com/lcmaerz/1min-proxy/internal/errors"
 )
 
 func NotSupportedHandler(endpoint string) http.HandlerFunc {
