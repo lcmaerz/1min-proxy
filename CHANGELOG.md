@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - STT (`/v1/audio/transcriptions`): forward `language`, `prompt`, and `temperature` to the upstream 1min.ai API.
+- Image generation now submits async upstream jobs and polls `/api/results/{uuid}`, avoiding gateway timeouts (524) on slow models. New `IMAGE_ASYNC_TIMEOUT` setting (default `5m`).
 
 ### Changed
 

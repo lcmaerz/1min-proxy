@@ -49,6 +49,7 @@ func ImagesGenerationsHandler(deps Dependencies) http.HandlerFunc {
 		featureReq := onemin.FeatureRequest{
 			Type:  "IMAGE_GENERATOR",
 			Model: resolvedModel,
+			Async: true,
 			PromptObject: onemin.PromptObject{
 				Prompt:       request.Prompt,
 				N:            request.N,
@@ -67,7 +68,44 @@ func ImagesGenerationsHandler(deps Dependencies) http.HandlerFunc {
 			return
 		}
 
-		paths := extractResultPaths(resp.AIRecord.AIRecordDetail.ResultObject)
+		record := resp.AIRecord
+		deadline := time.Now().Add(imageAsyncTimeout(deps.Config.ImageAsyncTimeout))
+		for {
+			if len(extractResultPaths(record.AIRecordDetail.ResultObject)) > 0 ||
+				strings.EqualFold(record.Status, "SUCCESS") {
+				break
+			}
+			if strings.EqualFold(record.Status, "FAILURE") {
+				apierrors.Write(w, http.StatusBadGateway, "Image generation failed upstream", "api_error", "")
+				return
+			}
+			if time.Now().After(deadline) {
+				apierrors.Write(w, http.StatusGatewayTimeout, "Image generation timed out", "api_error", "")
+				return
+			}
+			if strings.TrimSpace(record.UUID) == "" {
+				apierrors.Write(w, http.StatusBadGateway, "Upstream response missing result id", "api_error", "")
+				return
+			}
+			select {
+			case <-r.Context().Done():
+				return
+			case <-time.After(imagePollInterval):
+			}
+			var result onemin.FeatureResponse
+			result, status, raw, err = deps.OneMin.Result(r.Context(), apiKey, record.UUID)
+			if err != nil {
+				apierrors.Write(w, http.StatusBadGateway, "Failed upstream request", "api_error", "")
+				return
+			}
+			if status >= 400 {
+				apierrors.WriteUpstreamMapped(w, status, raw)
+				return
+			}
+			record = result.AIRecord
+		}
+
+		paths := extractResultPaths(record.AIRecordDetail.ResultObject)
 		data := make([]openai.ImageData, 0, len(paths))
 		for _, p := range paths {
 			assetURL, err := toAssetURL(p)
@@ -84,6 +122,15 @@ func ImagesGenerationsHandler(deps Dependencies) http.HandlerFunc {
 			Data:    data,
 		})
 	}
+}
+
+const imagePollInterval = 1 * time.Second
+
+func imageAsyncTimeout(configured time.Duration) time.Duration {
+	if configured > 0 {
+		return configured
+	}
+	return 5 * time.Minute
 }
 
 func parseImageSize(size string) (int, int) {

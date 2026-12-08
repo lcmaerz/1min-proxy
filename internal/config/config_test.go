@@ -15,6 +15,7 @@ func TestLoad_Defaults(t *testing.T) {
 	t.Setenv("DEFAULT_CHAT_MODEL", "")
 	t.Setenv("DEFAULT_IMAGE_MODEL", "")
 	t.Setenv("MODEL_CACHE_TTL", "")
+	t.Setenv("IMAGE_ASYNC_TIMEOUT", "")
 	t.Setenv("ALLOWED_MODELS", "")
 
 	cfg, err := Load()
@@ -49,6 +50,9 @@ func TestLoad_Defaults(t *testing.T) {
 	if cfg.ModelCacheTTL != 5*time.Minute {
 		t.Errorf("ModelCacheTTL: want %v got %v", 5*time.Minute, cfg.ModelCacheTTL)
 	}
+	if cfg.ImageAsyncTimeout != 5*time.Minute {
+		t.Errorf("ImageAsyncTimeout: want %v got %v", 5*time.Minute, cfg.ImageAsyncTimeout)
+	}
 	if cfg.AllowedModels != nil {
 		t.Errorf("AllowedModels: want nil got %v", cfg.AllowedModels)
 	}
@@ -71,7 +75,7 @@ func TestLoad_PlainStringFields(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			for _, key := range []string{"LISTEN_ADDR", "UPSTREAM_BASE_URL", "REQUEST_TIMEOUT", "MAX_UPLOAD_BYTES", "CORS_ORIGIN", "LOG_LEVEL", "DEFAULT_CHAT_MODEL", "DEFAULT_IMAGE_MODEL", "MODEL_CACHE_TTL", "ALLOWED_MODELS"} {
+			for _, key := range []string{"LISTEN_ADDR", "UPSTREAM_BASE_URL", "REQUEST_TIMEOUT", "MAX_UPLOAD_BYTES", "CORS_ORIGIN", "LOG_LEVEL", "DEFAULT_CHAT_MODEL", "DEFAULT_IMAGE_MODEL", "MODEL_CACHE_TTL", "IMAGE_ASYNC_TIMEOUT", "ALLOWED_MODELS"} {
 				t.Setenv(key, "")
 			}
 			t.Setenv(tc.envVar, tc.value)
@@ -85,6 +89,26 @@ func TestLoad_PlainStringFields(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestLoad_ImageAsyncTimeout(t *testing.T) {
+	t.Run("valid", func(t *testing.T) {
+		t.Setenv("IMAGE_ASYNC_TIMEOUT", "90s")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatalf("Load() returned error: %v", err)
+		}
+		if cfg.ImageAsyncTimeout != 90*time.Second {
+			t.Errorf("ImageAsyncTimeout: want %v got %v", 90*time.Second, cfg.ImageAsyncTimeout)
+		}
+	})
+
+	t.Run("invalid", func(t *testing.T) {
+		t.Setenv("IMAGE_ASYNC_TIMEOUT", "not-a-duration")
+		if _, err := Load(); err == nil {
+			t.Fatal("Load() expected error for invalid IMAGE_ASYNC_TIMEOUT")
+		}
+	})
 }
 
 func TestLoad_RequestTimeout(t *testing.T) {

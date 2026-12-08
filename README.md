@@ -123,6 +123,7 @@ Unknown MIME types are rejected with 400. Browsers sending `application/octet-st
 |---|---|
 | **Token counting** | Approximate `prompt_tokens` / `completion_tokens` / `total_tokens` via cl100k_base (tiktoken-go) |
 | **Dynamic model catalog** | Fetched from 1min.ai's model enumeration API, cached per TTL, deduplicated across features |
+| **Async image jobs** | Image generation submits `async: true` upstream and polls `GET /api/results/{uuid}` internally, avoiding 1min.ai's 524 gateway timeouts on slow jobs; clients still get a normal synchronous response |
 | **Model allowlist** | `ALLOWED_MODELS` env var to restrict which models are exposed |
 | **Strict model validation** | Unknown models return `404` with `model_not_found` code and actionable error message |
 | **SSRF protection** | URL-based image inputs validated against private/internal IP ranges |
@@ -210,10 +211,11 @@ All configuration is through environment variables. No config files required.
 | `DEFAULT_CHAT_MODEL` | `gpt-4o-mini` | Model used when `model` field is omitted from chat requests |
 | `DEFAULT_IMAGE_MODEL` | `black-forest-labs/flux-dev` | Model used when `model` field is omitted from image requests |
 | `MODEL_CACHE_TTL` | `5m` | Duration to cache the dynamic model catalog |
+| `IMAGE_ASYNC_TIMEOUT` | `5m` | Max time to wait for an async image job to finish before returning 504 |
 | `ALLOWED_MODELS` | *(empty)* | Comma-separated model IDs to expose; all others are hidden |
 | `TIKTOKEN_CACHE_DIR` | *(OS temp)* | Directory for cached tokenizer data files |
 
-Invalid `REQUEST_TIMEOUT` or `MODEL_CACHE_TTL` values cause the proxy to exit at startup. `MAX_UPLOAD_BYTES` must be a positive integer.
+Invalid `REQUEST_TIMEOUT`, `MODEL_CACHE_TTL`, or `IMAGE_ASYNC_TIMEOUT` values cause the proxy to exit at startup. `MAX_UPLOAD_BYTES` must be a positive integer.
 
 ### CORS
 

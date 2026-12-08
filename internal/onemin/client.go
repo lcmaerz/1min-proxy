@@ -244,6 +244,38 @@ func (c *Client) UploadAsset(ctx context.Context, apiKey, filename, contentType 
 	return response, httpResp.StatusCode, respBody, nil
 }
 
+func (c *Client) Result(ctx context.Context, apiKey, resultID string) (FeatureResponse, int, []byte, error) {
+	var response FeatureResponse
+	uri, err := c.resultURL(resultID)
+	if err != nil {
+		return response, 0, nil, err
+	}
+
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, uri, nil)
+	if err != nil {
+		return response, 0, nil, fmt.Errorf("create result request: %w", err)
+	}
+	httpReq.Header.Set("API-KEY", apiKey)
+
+	httpResp, err := c.http.Do(httpReq)
+	if err != nil {
+		return response, 0, nil, fmt.Errorf("do result request: %w", err)
+	}
+	defer httpResp.Body.Close()
+
+	respBody, err := io.ReadAll(httpResp.Body)
+	if err != nil {
+		return response, httpResp.StatusCode, nil, fmt.Errorf("read result response: %w", err)
+	}
+	if httpResp.StatusCode >= 400 {
+		return response, httpResp.StatusCode, respBody, nil
+	}
+	if err := json.Unmarshal(respBody, &response); err != nil {
+		return response, httpResp.StatusCode, respBody, fmt.Errorf("decode result response: %w", err)
+	}
+	return response, httpResp.StatusCode, respBody, nil
+}
+
 func (c *Client) ListModels(ctx context.Context, feature string) (ModelsListResponse, error) {
 	var response ModelsListResponse
 	u, err := url.Parse(c.baseURL)
@@ -313,6 +345,15 @@ func (c *Client) conversationURL() (string, error) {
 		return "", fmt.Errorf("parse base url: %w", err)
 	}
 	u.Path = path.Join(u.Path, "/api/conversations")
+	return u.String(), nil
+}
+
+func (c *Client) resultURL(resultID string) (string, error) {
+	u, err := url.Parse(c.baseURL)
+	if err != nil {
+		return "", fmt.Errorf("parse base url: %w", err)
+	}
+	u.Path = path.Join(u.Path, "/api/results", resultID)
 	return u.String(), nil
 }
 

@@ -18,6 +18,7 @@ const (
 	defaultChatModel       = "gpt-4o-mini"
 	defaultImageModel      = "black-forest-labs/flux-dev"
 	defaultModelCacheTTL   = 5 * time.Minute
+	defaultImageAsyncTO    = 5 * time.Minute
 )
 
 type Config struct {
@@ -30,6 +31,7 @@ type Config struct {
 	DefaultChatModel  string
 	DefaultImageModel string
 	ModelCacheTTL     time.Duration
+	ImageAsyncTimeout time.Duration
 	AllowedModels     []string
 }
 
@@ -63,6 +65,13 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("parse MODEL_CACHE_TTL: %w", err)
 	}
 	cfg.ModelCacheTTL = cacheTTL
+
+	imageAsyncRaw := envOrDefault("IMAGE_ASYNC_TIMEOUT", defaultImageAsyncTO.String())
+	imageAsyncTimeout, err := time.ParseDuration(imageAsyncRaw)
+	if err != nil {
+		return Config{}, fmt.Errorf("parse IMAGE_ASYNC_TIMEOUT: %w", err)
+	}
+	cfg.ImageAsyncTimeout = imageAsyncTimeout
 
 	if raw := os.Getenv("ALLOWED_MODELS"); raw != "" {
 		for _, m := range strings.Split(raw, ",") {

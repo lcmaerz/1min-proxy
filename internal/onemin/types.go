@@ -6,6 +6,7 @@ type FeatureRequest struct {
 	Type           string       `json:"type"`
 	Model          string       `json:"model,omitempty"`
 	ConversationID string       `json:"conversationId,omitempty"`
+	Async          bool         `json:"async,omitempty"`
 	PromptObject   PromptObject `json:"promptObject"`
 }
 
