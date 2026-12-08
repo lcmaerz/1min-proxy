@@ -27,6 +27,9 @@ func TestFileExtensionFromContentType(t *testing.T) {
 		{"image/jpeg", nil}, // validated inline below
 		{"audio/mpeg", nil}, // validated inline below
 		{"audio/wav", []string{".wav"}},
+		{"audio/flac", []string{".flac"}},
+		{"audio/webm", []string{".webm"}},
+		{"audio/x-m4a", []string{".m4a"}},
 		{"application/octet-stream", []string{".bin"}},
 		{"text/plain", []string{".bin"}},
 		{"", []string{".bin"}},

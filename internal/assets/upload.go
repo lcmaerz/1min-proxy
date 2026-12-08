@@ -126,10 +126,22 @@ func fileNameFromURL(rawURL string) string {
 	return base
 }
 
+// mediaTypeExtensions pins media types whose stdlib mime mapping varies by Go
+// version and OS (e.g. audio/wav has no extension on Go 1.22).
+var mediaTypeExtensions = map[string]string{
+	"audio/wav":   ".wav",
+	"audio/flac":  ".flac",
+	"audio/webm":  ".webm",
+	"audio/x-m4a": ".m4a",
+}
+
 func fileExtensionFromContentType(contentType string) string {
 	mediaType, _, err := mime.ParseMediaType(contentType)
 	if err != nil {
 		return ".bin"
+	}
+	if ext, ok := mediaTypeExtensions[mediaType]; ok {
+		return ext
 	}
 	if strings.HasPrefix(mediaType, "image/") {
 		ext, _ := mime.ExtensionsByType(mediaType)
