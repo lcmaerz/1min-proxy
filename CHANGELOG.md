@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- STT (`/v1/audio/transcriptions`): forward `language`, `prompt`, and `temperature` to the upstream 1min.ai API.
+
+### Changed
+
+- Repository moved to `github.com/lcmaerz/1min-proxy`; Go module path updated accordingly.
+
+[Unreleased]: https://github.com/lcmaerz/1min-proxy/compare/v0.1.3...HEAD
+
 ## [0.1.3] - 2026-03-30
 
 ### Added
@@ -15,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - CORS: include `User-Agent` in `Access-Control-Allow-Headers` so browser preflight succeeds when the client lists that header (many browsers require this for compatibility with cross-origin fetches to the proxy).
 
-[0.1.3]: https://github.com/maerzlc/1min-proxy/releases/tag/v0.1.3
+[0.1.3]: https://github.com/lcmaerz/1min-proxy/releases/tag/v0.1.3
 
 ## [0.1.2] - 2026-03-30
 
@@ -23,7 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `internal/onemin/types.go`: apply `gofmt` to `ModelEntry` so golangci-lint `gofmt` check passes in CI.
 
-[0.1.2]: https://github.com/maerzlc/1min-proxy/releases/tag/v0.1.2
+[0.1.2]: https://github.com/lcmaerz/1min-proxy/releases/tag/v0.1.2
 
 ## [0.1.1] - 2026-03-30
 
@@ -31,7 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Model catalog fetch no longer fails JSON decode when 1min.ai returns heterogeneous `creditMetadata` (strings, nested objects, etc.); the field is preserved as raw JSON and is not used by the proxy.
 
-[0.1.1]: https://github.com/maerzlc/1min-proxy/releases/tag/v0.1.1
+[0.1.1]: https://github.com/lcmaerz/1min-proxy/releases/tag/v0.1.1
 
 ## [0.1.0] - 2026-03-29
 
@@ -66,4 +78,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Makefile with cross-compilation targets (linux/amd64, linux/arm64, darwin/arm64, windows/amd64).
 - Comprehensive README with feature matrix, usage examples, and comparison with 1min-relay.
 
-[0.1.0]: https://github.com/maerzlc/1min-proxy/releases/tag/v0.1.0
+[0.1.0]: https://github.com/lcmaerz/1min-proxy/releases/tag/v0.1.0
