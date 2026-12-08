@@ -16,7 +16,7 @@ const (
 	defaultCORSOrigin      = "*"
 	defaultLogLevel        = "info"
 	defaultChatModel       = "gpt-4o-mini"
-	defaultImageModel      = "black-forest-labs/flux-schnell"
+	defaultImageModel      = "black-forest-labs/flux-dev"
 	defaultModelCacheTTL   = 5 * time.Minute
 )
 

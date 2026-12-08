@@ -14,6 +14,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Repository moved to `github.com/lcmaerz/1min-proxy`; Go module path updated accordingly.
+- Default image model is now `black-forest-labs/flux-dev`; upstream disabled `black-forest-labs/flux-schnell`.
+
+### Fixed
+
+- `/v1/models` now omits models that 1min.ai marks as non-`ACTIVE` (e.g. `black-forest-labs/flux-schnell`), so clients no longer see models the feature API rejects.
+
+### Docs
+
+- Corrected sampling-parameter claims: `temperature`/`top_p`/`max_tokens` are accepted but silently ignored by the upstream native chat API.
 
 [Unreleased]: https://github.com/lcmaerz/1min-proxy/compare/v0.1.3...HEAD
 

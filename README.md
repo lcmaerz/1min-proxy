@@ -32,9 +32,9 @@ Written in Go with zero runtime dependencies beyond the standard library and [ti
 | `model` | **Forwarded** | Resolved and validated; rejects unknown models with `model_not_found` |
 | `messages` | **Forwarded** | All roles (system, user, assistant, tool) with text, image_url, and file parts |
 | `stream` | **Forwarded** | Full SSE translation with proper chunk sequencing |
-| `temperature` | **Forwarded** | Passed to upstream |
-| `top_p` | **Forwarded** | Passed to upstream |
-| `max_tokens` | **Forwarded** | Passed to upstream |
+| `temperature` | **Accepted** | Parsed and forwarded, but 1min.ai's native chat API silently ignores it (verified live) |
+| `top_p` | **Accepted** | Parsed and forwarded, but silently ignored upstream |
+| `max_tokens` | **Accepted** | Parsed and forwarded, but silently ignored upstream |
 | `tools` | **Emulated** | Definitions injected into prompt; responses parsed for tool calls |
 | `stream_options` | **Supported** | `include_usage: true` emits a final usage chunk with token counts |
 | `tool_choice` | Accepted | Silently ignored (no upstream equivalent) |
@@ -208,7 +208,7 @@ All configuration is through environment variables. No config files required.
 | `CORS_ORIGIN` | `*` | CORS `Access-Control-Allow-Origin` value |
 | `LOG_LEVEL` | `info` | Log verbosity: `debug`, `info`, `warn`, `error` |
 | `DEFAULT_CHAT_MODEL` | `gpt-4o-mini` | Model used when `model` field is omitted from chat requests |
-| `DEFAULT_IMAGE_MODEL` | `black-forest-labs/flux-schnell` | Model used when `model` field is omitted from image requests |
+| `DEFAULT_IMAGE_MODEL` | `black-forest-labs/flux-dev` | Model used when `model` field is omitted from image requests |
 | `MODEL_CACHE_TTL` | `5m` | Duration to cache the dynamic model catalog |
 | `ALLOWED_MODELS` | *(empty)* | Comma-separated model IDs to expose; all others are hidden |
 | `TIKTOKEN_CACHE_DIR` | *(OS temp)* | Directory for cached tokenizer data files |
@@ -284,7 +284,7 @@ curl http://localhost:8080/v1/images/generations \
   -H "Authorization: Bearer YOUR_1MIN_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "black-forest-labs/flux-schnell",
+    "model": "black-forest-labs/flux-dev",
     "prompt": "A cat wearing a space helmet"
   }'
 
@@ -566,11 +566,12 @@ Each `internal/` package has an architecture note in its `codemap.md` (see `code
 
 - **Tool calling is emulated** -- tool definitions are injected into the prompt and responses are parsed for JSON tool call structures. This is best-effort and depends on model cooperation. When tools are present, the proxy buffers all streaming chunks before emitting the tool call (1min.ai streams text only, not structured tool deltas).
 - **Token counts are approximate** -- the cl100k_base encoding is used for all models regardless of provider. Counts will be close for OpenAI models and approximate for others. Real token counts and `*_tokens_details` (cached/reasoning) are not available because 1min.ai does not return usage metadata.
-- **No native function calling** -- 1min.ai's API does not expose native function/tool calling, so the proxy simulates it.
+- **No native function calling** -- 1min.ai's native chat API (`/api/chat-with-ai`) does not expose function/tool calling, so the proxy simulates it. (1min.ai's separate `/openai/v1` endpoint does support tools, but this proxy does not route through it.)
 - **Single completion only** -- the `n` parameter is accepted but always produces exactly 1 completion.
 - **No system fingerprint** -- OpenAI's `system_fingerprint` field is omitted from responses because 1min.ai does not emit one.
 - **Image `b64_json` response format not supported** -- 1min.ai always returns asset paths; the proxy always returns `url`.
 - **TTS does not support `instructions` or `seed`** -- 1min.ai's OpenAI TTS model only accepts `text`/`voice`/`response_format`/`speed`. The ElevenLabs and Qwen3 TTS models on 1min.ai are not exposed by this proxy.
+- **Sampling parameters are ignored upstream** -- `temperature`, `top_p`, and `max_tokens` are parsed and forwarded, but 1min.ai's native chat API discards them (verified live: `temperature: 99, top_p: 99, max_tokens: 1` returns the full completion). They are accepted so OpenAI clients do not break.
 - **STT does not support `timestamp_granularities`** -- silently ignored. Use `response_format=verbose_json` to receive per-segment timestamps.
 
 ## License

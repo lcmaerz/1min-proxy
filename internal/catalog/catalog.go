@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 	"log"
+	"strings"
 	"sync"
 	"time"
 
@@ -101,6 +102,11 @@ func (mc *ModelCatalog) fetchAll(ctx context.Context) ([]ModelInfo, map[string]s
 		for i := range resp.Models {
 			entry := &resp.Models[i]
 			if entry.ModelID == "" {
+				continue
+			}
+			// Upstream lists disabled models alongside active ones; only
+			// advertise models the feature API will actually accept.
+			if entry.Status != "" && !strings.EqualFold(entry.Status, "ACTIVE") {
 				continue
 			}
 			if _, dup := seen[entry.ModelID]; dup {

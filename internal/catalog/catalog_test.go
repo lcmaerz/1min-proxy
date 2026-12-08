@@ -25,7 +25,8 @@ func TestModelCatalog_List(t *testing.T) {
 			}
 		case "IMAGE_GENERATOR":
 			models = []onemin.ModelEntry{
-				{ModelID: "flux-schnell", Name: "FLUX Schnell", Provider: "bfl", Features: []string{"IMAGE_GENERATOR"}},
+				{ModelID: "flux-schnell", Name: "FLUX Schnell", Provider: "bfl", Status: "ACTIVE", Features: []string{"IMAGE_GENERATOR"}},
+				{ModelID: "flux-schnell-old", Name: "FLUX Schnell (old)", Provider: "bfl", Status: "DISABLED", Features: []string{"IMAGE_GENERATOR"}},
 			}
 		}
 		resp := onemin.ModelsListResponse{Models: models, Total: len(models)}
@@ -50,6 +51,9 @@ func TestModelCatalog_List(t *testing.T) {
 		if !ids[want] {
 			t.Errorf("expected model %q in catalog", want)
 		}
+	}
+	if ids["flux-schnell-old"] {
+		t.Error("expected DISABLED model to be excluded from catalog")
 	}
 
 	firstCalls := calls

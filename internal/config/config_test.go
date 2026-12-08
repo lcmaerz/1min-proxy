@@ -43,8 +43,8 @@ func TestLoad_Defaults(t *testing.T) {
 	if cfg.DefaultChatModel != "gpt-4o-mini" {
 		t.Errorf("DefaultChatModel: want %q got %q", "gpt-4o-mini", cfg.DefaultChatModel)
 	}
-	if cfg.DefaultImageModel != "black-forest-labs/flux-schnell" {
-		t.Errorf("DefaultImageModel: want %q got %q", "black-forest-labs/flux-schnell", cfg.DefaultImageModel)
+	if cfg.DefaultImageModel != "black-forest-labs/flux-dev" {
+		t.Errorf("DefaultImageModel: want %q got %q", "black-forest-labs/flux-dev", cfg.DefaultImageModel)
 	}
 	if cfg.ModelCacheTTL != 5*time.Minute {
 		t.Errorf("ModelCacheTTL: want %v got %v", 5*time.Minute, cfg.ModelCacheTTL)
