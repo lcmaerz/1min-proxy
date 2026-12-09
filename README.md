@@ -35,15 +35,15 @@ Written in Go with zero runtime dependencies beyond the standard library and [ti
 | `temperature` | **Accepted** | Parsed and forwarded, but 1min.ai's native chat API silently ignores it (verified live) |
 | `top_p` | **Accepted** | Parsed and forwarded, but silently ignored upstream |
 | `max_tokens` | **Accepted** | Parsed and forwarded, but silently ignored upstream |
-| `tools` | **Emulated** | Definitions injected into prompt; responses parsed for tool calls |
+| `tools` | **Native or emulated** | Routed to 1min.ai's OpenAI-compatible endpoint (real tool calls) when the request is text-only; emulated on the native path when attachments or conversation headers are present |
 | `stream_options` | **Supported** | `include_usage: true` emits a final usage chunk with token counts |
-| `tool_choice` | Accepted | Silently ignored (no upstream equivalent) |
+| `tool_choice` | **Native or ignored** | Forwarded on the compat path; ignored on the native path |
 | `frequency_penalty` | Accepted | Silently ignored |
 | `presence_penalty` | Accepted | Silently ignored |
 | `logit_bias` | Accepted | Silently ignored |
 | `logprobs` / `top_logprobs` | Accepted | Silently ignored |
 | `n` | Accepted | Always produces 1 completion |
-| `response_format` | Accepted | Silently ignored |
+| `response_format` | **Native or ignored** | Forwarded when `CHAT_BACKEND=openai`; silently ignored on the native path |
 | `seed` | Accepted | Silently ignored |
 | `stop` | Accepted | Silently ignored |
 | `user` | Accepted | Silently ignored |
@@ -124,6 +124,7 @@ Unknown MIME types are rejected with 400. Browsers sending `application/octet-st
 | **Token counting** | Approximate `prompt_tokens` / `completion_tokens` / `total_tokens` via cl100k_base (tiktoken-go) |
 | **Dynamic model catalog** | Fetched from 1min.ai's model enumeration API, cached per TTL, deduplicated across features |
 | **Async media jobs** | Image generation and speech-to-text submit `async: true` upstream and poll `GET /api/results/{uuid}` internally, avoiding 1min.ai's gateway timeouts on slow jobs; clients still get a synchronous response. Timeouts via `IMAGE_ASYNC_TIMEOUT` / `STT_ASYNC_TIMEOUT` |
+| **Native tool calling** | Text-only requests with `tools` are routed through 1min.ai's OpenAI-compatible `/openai/v1/chat/completions`, giving real `tool_calls` and streaming deltas; the native path keeps prompt-injection emulation for attachment requests |
 | **Model allowlist** | `ALLOWED_MODELS` env var to restrict which models are exposed |
 | **Strict model validation** | Unknown models return `404` with `model_not_found` code and actionable error message |
 | **SSRF protection** | URL-based image inputs validated against private/internal IP ranges |
@@ -211,6 +212,7 @@ All configuration is through environment variables. No config files required.
 | `DEFAULT_CHAT_MODEL` | `gpt-4o-mini` | Model used when `model` field is omitted from chat requests |
 | `DEFAULT_IMAGE_MODEL` | `black-forest-labs/flux-dev` | Model used when `model` field is omitted from image requests |
 | `MODEL_CACHE_TTL` | `5m` | Duration to cache the dynamic model catalog |
+| `CHAT_BACKEND` | `auto` | `auto` routes text-only `tools` requests to `/openai/v1`; `native` always uses the native chat API (emulated tools); `openai` always uses `/openai/v1` when there are no attachments |
 | `IMAGE_ASYNC_TIMEOUT` | `5m` | Max time to wait for an async image job to finish before returning 504 |
 | `STT_ASYNC_TIMEOUT` | `15m` | Max time to wait for an async transcription job to finish before returning 504 |
 | `ALLOWED_MODELS` | *(empty)* | Comma-separated model IDs to expose; all others are hidden |
@@ -567,9 +569,9 @@ Each `internal/` package has an architecture note in its `codemap.md` (see `code
 
 ## Known Limitations
 
-- **Tool calling is emulated** -- tool definitions are injected into the prompt and responses are parsed for JSON tool call structures. This is best-effort and depends on model cooperation. When tools are present, the proxy buffers all streaming chunks before emitting the tool call (1min.ai streams text only, not structured tool deltas).
+- **Tool calling depends on the backend** -- text-only requests with `tools` go through 1min.ai's OpenAI-compatible endpoint and get native tool calls. Requests with image/file attachments or conversation headers stay on the native path, where tool definitions are injected into the prompt and responses are parsed for JSON tool call structures (best-effort). Streaming tool calls on the native path are buffered before emission.
 - **Token counts are approximate** -- the cl100k_base encoding is used for all models regardless of provider. Counts will be close for OpenAI models and approximate for others. Real token counts and `*_tokens_details` (cached/reasoning) are not available because 1min.ai does not return usage metadata.
-- **No native function calling** -- 1min.ai's native chat API (`/api/chat-with-ai`) does not expose function/tool calling, so the proxy simulates it. (1min.ai's separate `/openai/v1` endpoint does support tools, but this proxy does not route through it.)
+- **No native function calling on the native path** -- 1min.ai's native chat API (`/api/chat-with-ai`) does not expose tool calling; the proxy uses its OpenAI-compatible endpoint (`/openai/v1`) for that when possible (see `CHAT_BACKEND`).
 - **Single completion only** -- the `n` parameter is accepted but always produces exactly 1 completion.
 - **No system fingerprint** -- OpenAI's `system_fingerprint` field is omitted from responses because 1min.ai does not emit one.
 - **Image `b64_json` response format not supported** -- 1min.ai always returns asset paths; the proxy always returns `url`.

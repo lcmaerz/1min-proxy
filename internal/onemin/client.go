@@ -276,6 +276,55 @@ func (c *Client) Result(ctx context.Context, apiKey, resultID string) (FeatureRe
 	return response, httpResp.StatusCode, respBody, nil
 }
 
+func (c *Client) OpenAIChat(ctx context.Context, apiKey string, body []byte) (int, []byte, error) {
+	uri, err := c.openAICompatibleURL()
+	if err != nil {
+		return 0, nil, err
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, uri, bytes.NewReader(body))
+	if err != nil {
+		return 0, nil, fmt.Errorf("create openai-compatible request: %w", err)
+	}
+	httpReq.Header.Set("Authorization", "Bearer "+apiKey)
+	httpReq.Header.Set("Content-Type", "application/json")
+
+	httpResp, err := c.http.Do(httpReq)
+	if err != nil {
+		return 0, nil, fmt.Errorf("do openai-compatible request: %w", err)
+	}
+	defer httpResp.Body.Close()
+
+	respBody, err := io.ReadAll(httpResp.Body)
+	if err != nil {
+		return httpResp.StatusCode, nil, fmt.Errorf("read openai-compatible response: %w", err)
+	}
+	return httpResp.StatusCode, respBody, nil
+}
+
+func (c *Client) OpenAIChatStream(ctx context.Context, apiKey string, body []byte) (*http.Response, error) {
+	uri, err := c.openAICompatibleURL()
+	if err != nil {
+		return nil, err
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, uri, bytes.NewReader(body))
+	if err != nil {
+		return nil, fmt.Errorf("create openai-compatible stream request: %w", err)
+	}
+	httpReq.Header.Set("Authorization", "Bearer "+apiKey)
+	httpReq.Header.Set("Content-Type", "application/json")
+
+	return c.http.Do(httpReq)
+}
+
+func (c *Client) openAICompatibleURL() (string, error) {
+	u, err := url.Parse(c.baseURL)
+	if err != nil {
+		return "", fmt.Errorf("parse base url: %w", err)
+	}
+	u.Path = path.Join(u.Path, "/openai/v1/chat/completions")
+	return u.String(), nil
+}
+
 func (c *Client) ListModels(ctx context.Context, feature string) (ModelsListResponse, error) {
 	var response ModelsListResponse
 	u, err := url.Parse(c.baseURL)

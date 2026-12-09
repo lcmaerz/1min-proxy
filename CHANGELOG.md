@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - STT (`/v1/audio/transcriptions`): forward `language`, `prompt`, and `temperature` to the upstream 1min.ai API.
 - Image generation now submits async upstream jobs and polls `/api/results/{uuid}`, avoiding gateway timeouts (524) on slow models. New `IMAGE_ASYNC_TIMEOUT` setting (default `5m`).
 - Speech-to-text now submits async upstream jobs and polls `/api/results/{uuid}`. Transcription time scales ~0.18× realtime, so long audio exceeded the 120s upstream timeout and could fail at the gateway; new `STT_ASYNC_TIMEOUT` setting (default `15m`).
+- Native tool calling: text-only chat requests with `tools` are routed to 1min.ai's OpenAI-compatible `/openai/v1/chat/completions`, returning real `tool_calls` (streaming and non-streaming). New `CHAT_BACKEND` setting (`auto`/`native`/`openai`, default `auto`).
 
 ### Changed
 

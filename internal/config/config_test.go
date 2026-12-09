@@ -14,6 +14,7 @@ func TestLoad_Defaults(t *testing.T) {
 	t.Setenv("LOG_LEVEL", "")
 	t.Setenv("DEFAULT_CHAT_MODEL", "")
 	t.Setenv("DEFAULT_IMAGE_MODEL", "")
+	t.Setenv("CHAT_BACKEND", "")
 	t.Setenv("MODEL_CACHE_TTL", "")
 	t.Setenv("IMAGE_ASYNC_TIMEOUT", "")
 	t.Setenv("STT_ASYNC_TIMEOUT", "")
@@ -48,6 +49,9 @@ func TestLoad_Defaults(t *testing.T) {
 	if cfg.DefaultImageModel != "black-forest-labs/flux-dev" {
 		t.Errorf("DefaultImageModel: want %q got %q", "black-forest-labs/flux-dev", cfg.DefaultImageModel)
 	}
+	if cfg.ChatBackend != "auto" {
+		t.Errorf("ChatBackend: want %q got %q", "auto", cfg.ChatBackend)
+	}
 	if cfg.ModelCacheTTL != 5*time.Minute {
 		t.Errorf("ModelCacheTTL: want %v got %v", 5*time.Minute, cfg.ModelCacheTTL)
 	}
@@ -79,7 +83,7 @@ func TestLoad_PlainStringFields(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			for _, key := range []string{"LISTEN_ADDR", "UPSTREAM_BASE_URL", "REQUEST_TIMEOUT", "MAX_UPLOAD_BYTES", "CORS_ORIGIN", "LOG_LEVEL", "DEFAULT_CHAT_MODEL", "DEFAULT_IMAGE_MODEL", "MODEL_CACHE_TTL", "IMAGE_ASYNC_TIMEOUT", "STT_ASYNC_TIMEOUT", "ALLOWED_MODELS"} {
+			for _, key := range []string{"LISTEN_ADDR", "UPSTREAM_BASE_URL", "REQUEST_TIMEOUT", "MAX_UPLOAD_BYTES", "CORS_ORIGIN", "LOG_LEVEL", "DEFAULT_CHAT_MODEL", "DEFAULT_IMAGE_MODEL", "CHAT_BACKEND", "MODEL_CACHE_TTL", "IMAGE_ASYNC_TIMEOUT", "STT_ASYNC_TIMEOUT", "ALLOWED_MODELS"} {
 				t.Setenv(key, "")
 			}
 			t.Setenv(tc.envVar, tc.value)
@@ -113,6 +117,22 @@ func TestLoad_ImageAsyncTimeout(t *testing.T) {
 			t.Fatal("Load() expected error for invalid IMAGE_ASYNC_TIMEOUT")
 		}
 	})
+}
+
+func TestLoad_ChatBackend(t *testing.T) {
+	t.Setenv("CHAT_BACKEND", "OPENAI")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() returned error: %v", err)
+	}
+	if cfg.ChatBackend != "openai" {
+		t.Errorf("ChatBackend: want %q got %q", "openai", cfg.ChatBackend)
+	}
+
+	t.Setenv("CHAT_BACKEND", "bogus")
+	if _, err := Load(); err == nil {
+		t.Fatal("Load() expected error for invalid CHAT_BACKEND")
+	}
 }
 
 func TestLoad_STTAsyncTimeout(t *testing.T) {

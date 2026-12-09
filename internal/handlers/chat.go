@@ -28,8 +28,13 @@ func ChatCompletionsHandler(deps Dependencies) http.HandlerFunc {
 			return
 		}
 
+		rawBody, err := io.ReadAll(io.LimitReader(r.Body, deps.Config.MaxUploadBytes))
+		if err != nil {
+			apierrors.WriteBadRequest(w, "Invalid JSON body")
+			return
+		}
 		var request openai.ChatCompletionRequest
-		if err := json.NewDecoder(io.LimitReader(r.Body, deps.Config.MaxUploadBytes)).Decode(&request); err != nil {
+		if err := json.Unmarshal(rawBody, &request); err != nil {
 			apierrors.WriteBadRequest(w, "Invalid JSON body")
 			return
 		}
@@ -51,6 +56,12 @@ func ChatCompletionsHandler(deps Dependencies) http.HandlerFunc {
 		resolvedModel, err := transform.ResolveChatModel(request.Model, deps.Config.DefaultChatModel)
 		if err != nil {
 			apierrors.WriteModelNotFound(w, request.Model, "chat")
+			return
+		}
+
+		hasAttachments := len(images) > 0 || len(files) > 0
+		if useCompatBackend(deps.Config.ChatBackend, request, hasAttachments, r.Header) {
+			handleCompatChat(w, r, deps, apiKey, rawBody, resolvedModel, request.Stream)
 			return
 		}
 

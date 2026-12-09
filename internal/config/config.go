@@ -17,6 +17,7 @@ const (
 	defaultLogLevel        = "info"
 	defaultChatModel       = "gpt-4o-mini"
 	defaultImageModel      = "black-forest-labs/flux-dev"
+	defaultChatBackend     = "auto"
 	defaultModelCacheTTL   = 5 * time.Minute
 	defaultImageAsyncTO    = 5 * time.Minute
 	defaultSTTAsyncTO      = 15 * time.Minute
@@ -31,6 +32,7 @@ type Config struct {
 	LogLevel          string
 	DefaultChatModel  string
 	DefaultImageModel string
+	ChatBackend       string
 	ModelCacheTTL     time.Duration
 	ImageAsyncTimeout time.Duration
 	STTAsyncTimeout   time.Duration
@@ -45,6 +47,13 @@ func Load() (Config, error) {
 		LogLevel:          envOrDefault("LOG_LEVEL", defaultLogLevel),
 		DefaultChatModel:  envOrDefault("DEFAULT_CHAT_MODEL", defaultChatModel),
 		DefaultImageModel: envOrDefault("DEFAULT_IMAGE_MODEL", defaultImageModel),
+	}
+
+	cfg.ChatBackend = strings.ToLower(strings.TrimSpace(envOrDefault("CHAT_BACKEND", defaultChatBackend)))
+	switch cfg.ChatBackend {
+	case "auto", "native", "openai":
+	default:
+		return Config{}, fmt.Errorf("parse CHAT_BACKEND: %q must be auto, native, or openai", cfg.ChatBackend)
 	}
 
 	timeoutRaw := envOrDefault("REQUEST_TIMEOUT", defaultRequestTimeout.String())
