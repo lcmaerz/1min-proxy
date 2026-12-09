@@ -236,6 +236,9 @@ func TestAudioTranscriptions_ForwardsOptionalFields(t *testing.T) {
 	if captured.Type != "SPEECH_TO_TEXT" {
 		t.Fatalf("expected type=SPEECH_TO_TEXT got %q", captured.Type)
 	}
+	if !captured.Async {
+		t.Fatal("expected async=true in upstream STT request")
+	}
 	if captured.PromptObject.AudioURL != "/uploads/audio.wav" {
 		t.Fatalf("expected audioURL=/uploads/audio.wav got %q", captured.PromptObject.AudioURL)
 	}
@@ -253,6 +256,106 @@ func TestAudioTranscriptions_ForwardsOptionalFields(t *testing.T) {
 	}
 	if *captured.PromptObject.Temperature != 0.2 {
 		t.Fatalf("expected temperature=0.2 got %v", *captured.PromptObject.Temperature)
+	}
+}
+
+func newTranscriptionsTestHandler(featuresURL, assetsURL string, sttTimeout time.Duration) http.Handler {
+	cfg := config.Config{
+		MaxUploadBytes:  50 * 1024 * 1024,
+		RequestTimeout:  10 * time.Second,
+		STTAsyncTimeout: sttTimeout,
+	}
+	assetClient := onemin.NewClient(assetsURL, &http.Client{Timeout: 10 * time.Second})
+	return AudioTranscriptionsHandler(Dependencies{
+		Config: cfg,
+		OneMin: onemin.NewClient(featuresURL, &http.Client{Timeout: 10 * time.Second}),
+		AssetUpload: &assets.Uploader{
+			Client:         assetClient,
+			FetchHTTP:      &http.Client{Timeout: 10 * time.Second},
+			MaxUploadBytes: cfg.MaxUploadBytes,
+		},
+	})
+}
+
+func newAssetsTestServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"fileContent":{"path":"/uploads/audio.wav","type":"audio/wav","status":"SUCCESS"}}`))
+	}))
+}
+
+func runTranscriptionsRequest(t *testing.T, h http.Handler) *httptest.ResponseRecorder {
+	t.Helper()
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	header := make(textproto.MIMEHeader)
+	header.Set("Content-Disposition", `form-data; name="file"; filename="audio.wav"`)
+	header.Set("Content-Type", "audio/wav")
+	part, _ := writer.CreatePart(header)
+	_, _ = part.Write([]byte("RIFF\x00\x00\x00\x00WAVE"))
+	_ = writer.WriteField("model", "whisper-1")
+	_ = writer.Close()
+
+	req := httptest.NewRequest(http.MethodPost, "/v1/audio/transcriptions", &body)
+	req.Header.Set("Authorization", "Bearer test-key")
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestAudioTranscriptions_AsyncPolling(t *testing.T) {
+	var polls int
+	features := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/features":
+			_, _ = w.Write([]byte(`{"aiRecord":{"uuid":"u1","status":"PROCESSING"}}`))
+		case "/api/results/u1":
+			polls++
+			if polls < 2 {
+				_, _ = w.Write([]byte(`{"aiRecord":{"uuid":"u1","status":"PROCESSING"}}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"aiRecord":{"uuid":"u1","status":"SUCCESS","aiRecordDetail":{"resultObject":"hello from polling"}}}`))
+		default:
+			t.Errorf("unexpected upstream path: %s", r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer features.Close()
+
+	assetUp := newAssetsTestServer(t)
+	defer assetUp.Close()
+
+	rec := runTranscriptionsRequest(t, newTranscriptionsTestHandler(features.URL, assetUp.URL, 10*time.Second))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 got %d body=%s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "hello from polling") {
+		t.Fatalf("expected polled transcription text, body=%s", rec.Body.String())
+	}
+	if polls < 2 {
+		t.Fatalf("expected at least 2 polls, got %d", polls)
+	}
+}
+
+func TestAudioTranscriptions_AsyncTimeout(t *testing.T) {
+	features := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"aiRecord":{"uuid":"u1","status":"PROCESSING"}}`))
+	}))
+	defer features.Close()
+
+	assetUp := newAssetsTestServer(t)
+	defer assetUp.Close()
+
+	rec := runTranscriptionsRequest(t, newTranscriptionsTestHandler(features.URL, assetUp.URL, 50*time.Millisecond))
+
+	if rec.Code != http.StatusGatewayTimeout {
+		t.Fatalf("expected 504 got %d body=%s", rec.Code, rec.Body.String())
 	}
 }
 

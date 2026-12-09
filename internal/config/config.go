@@ -19,6 +19,7 @@ const (
 	defaultImageModel      = "black-forest-labs/flux-dev"
 	defaultModelCacheTTL   = 5 * time.Minute
 	defaultImageAsyncTO    = 5 * time.Minute
+	defaultSTTAsyncTO      = 15 * time.Minute
 )
 
 type Config struct {
@@ -32,6 +33,7 @@ type Config struct {
 	DefaultImageModel string
 	ModelCacheTTL     time.Duration
 	ImageAsyncTimeout time.Duration
+	STTAsyncTimeout   time.Duration
 	AllowedModels     []string
 }
 
@@ -72,6 +74,13 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("parse IMAGE_ASYNC_TIMEOUT: %w", err)
 	}
 	cfg.ImageAsyncTimeout = imageAsyncTimeout
+
+	sttAsyncRaw := envOrDefault("STT_ASYNC_TIMEOUT", defaultSTTAsyncTO.String())
+	sttAsyncTimeout, err := time.ParseDuration(sttAsyncRaw)
+	if err != nil {
+		return Config{}, fmt.Errorf("parse STT_ASYNC_TIMEOUT: %w", err)
+	}
+	cfg.STTAsyncTimeout = sttAsyncTimeout
 
 	if raw := os.Getenv("ALLOWED_MODELS"); raw != "" {
 		for _, m := range strings.Split(raw, ",") {

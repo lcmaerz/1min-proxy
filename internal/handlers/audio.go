@@ -172,6 +172,7 @@ func AudioTranscriptionsHandler(deps Dependencies) http.HandlerFunc {
 		featureReq := onemin.FeatureRequest{
 			Type:  "SPEECH_TO_TEXT",
 			Model: model,
+			Async: true,
 			PromptObject: onemin.PromptObject{
 				AudioURL:    uploadedPath,
 				ResponseFmt: responseFormat,
@@ -190,7 +191,13 @@ func AudioTranscriptionsHandler(deps Dependencies) http.HandlerFunc {
 			return
 		}
 
-		text := extractResultText(resp.AIRecord.AIRecordDetail.ResultObject)
+		record, err := waitForFeatureResult(r.Context(), deps, apiKey, resp.AIRecord, deps.Config.STTAsyncTimeout)
+		if err != nil {
+			writeResultError(w, err)
+			return
+		}
+
+		text := extractResultText(record.AIRecordDetail.ResultObject)
 		if text == "" {
 			apierrors.Write(w, http.StatusBadGateway, "Transcription response is missing text", "api_error", "")
 			return
